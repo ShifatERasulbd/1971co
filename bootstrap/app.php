@@ -20,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
         $middleware->statefulApi();
+        // Set by the Meta Pixel in the browser, not by Laravel: read them as they are, so the
+        // Conversions API can send them to Meta (decrypting them would turn them into null)
+        $middleware->encryptCookies(except: ['_fbp', '_fbc']);
         $middleware->alias([
             'public-api-key' => AuthenticatePublicApiKey::class,
             'super-admin' => EnsureSuperAdmin::class,

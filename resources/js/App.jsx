@@ -14,7 +14,13 @@ import { preventInvalidBodyAriaHidden } from './utils/preventInvalidBodyAriaHidd
 import { bootstrapPublicSettings, getSettingsPayload, onSettingsUpdated } from './utils/siteSettings.js';
 
 import { initializeGoogleAnalytics, trackPageView, enableGoogleAnalytics, disableGoogleAnalytics } from './utils/googleAnalytics.js';
-import { initializeFacebookPixel, trackPixelPageView, grantFacebookPixel, revokeFacebookPixel } from './utils/facebookPixel.js';
+import {
+    initializeFacebookPixel,
+    trackPixelPageView,
+    grantFacebookPixel,
+    revokeFacebookPixel,
+    setPixelContentIdField,
+} from './utils/facebookPixel.js';
 import { initializeMicrosoftClarity, grantMicrosoftClarity, revokeMicrosoftClarity } from './utils/microsoftClarity.js';
 import { getConsent, onConsentChange, deleteCookies } from './utils/consent.js';
 
@@ -133,10 +139,15 @@ function DocumentBrandingManager() {
         if (consent.targeting) {
             trackPageView(pathname);
         }
-        if (consent.social) {
+    }, [pathname, settings]);
+
+    // Meta PageView: exactly one per route change (not again when settings reload).
+    // Sent before the Pixel has loaded, it waits in facebookPixel.js and goes out right after init.
+    useEffect(() => {
+        if (getConsent().social) {
             trackPixelPageView();
         }
-    }, [pathname, settings]);
+    }, [pathname]);
 
     useEffect(() => {
         const gaId = settings?.google_analytics_id || settings?.ga_measurement_id || '';
@@ -215,12 +226,13 @@ function DocumentBrandingManager() {
 
                 window.__fbPixelId = payload.pixelId;
                 const consent = getConsent();
+                setPixelContentIdField(payload.contentIdField);
+                // Also sends the PageView (and any other events) queued before this point
                 initializeFacebookPixel(payload.pixelId);
                 window.__fbPixelInitialized = true;
 
                 if (consent.social) {
                     grantFacebookPixel();
-                    trackPixelPageView();
                 } else {
                     revokeFacebookPixel();
                 }

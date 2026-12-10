@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import RelatedProductsSection from '../components/RelatedProductsSection.jsx';
+import { trackPendingPixelPurchase } from '../../utils/facebookPixel';
 import { featuresFontClass } from '../utils/typography';
 
 function normalizeProductList(payload) {
@@ -81,6 +82,12 @@ export default function OrderConfirmationPage() {
     const [orderError, setOrderError] = useState('');
     const [isLoadingOrder, setIsLoadingOrder] = useState(false);
     const [relatedProducts, setRelatedProducts] = useState([]);
+
+    // Meta Purchase: only when arriving straight from a completed payment (checkout left the order
+    // in sessionStorage, and it is removed once sent). Refreshing this page sends nothing.
+    useEffect(() => {
+        trackPendingPixelPurchase(orderNumber);
+    }, [orderNumber]);
 
     useEffect(() => {
         let ignore = false;

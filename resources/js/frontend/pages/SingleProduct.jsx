@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 
 import SectionSkeleton from '../components/SectionSkeleton.jsx';
-import { trackPixelEvent } from '../../utils/facebookPixel';
+import { trackPixelViewContent } from '../../utils/facebookPixel';
 import { trackViewItem } from '../../utils/dataLayer';
 
 const SingleProductMainSection = lazy(() => import('../components/SingleProductMainSection.jsx'));
@@ -143,13 +143,8 @@ export default function SingleProductPage() {
             return;
         }
 
-        trackPixelEvent('ViewContent', {
-            content_ids: [String(currentProduct.id || currentProduct.slug || '')],
-            content_type: 'product',
-            content_name: currentProduct.name,
-            currency: 'USD',
-            value: Number(currentProduct.priceValue ?? currentProduct.price ?? 0),
-        });
+        // Same catalog ID as AddToCart, InitiateCheckout and Purchase
+        trackPixelViewContent(currentProduct);
         trackViewItem(currentProduct);
     }, [currentProduct]);
 

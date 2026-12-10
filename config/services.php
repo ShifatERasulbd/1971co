@@ -74,6 +74,9 @@ return [
         'capi_access_token' => env('FACEBOOK_CAPI_ACCESS_TOKEN'),
         'graph_version' => env('FACEBOOK_GRAPH_VERSION', 'v21.0'),
         'test_event_code' => env('FACEBOOK_CAPI_TEST_EVENT_CODE'),
+        // Product field the Meta catalog uses as each item's ID ("Content ID"): slug, sku or id.
+        // Sent as content_ids by the browser Pixel and the Conversions API alike.
+        'content_id_field' => env('FACEBOOK_CONTENT_ID_FIELD', 'slug'),
     ],
 
 ];

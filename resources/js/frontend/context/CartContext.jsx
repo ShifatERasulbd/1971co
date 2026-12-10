@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { trackPixelAddToCart, trackPixelInitiateCheckout, trackPixelViewContent } from '../../utils/facebookPixel';
+import { trackPixelAddToCart } from '../../utils/facebookPixel';
 import { trackAddToCart, trackViewCart, trackBeginCheckout } from '../../utils/dataLayer';
 
 const CART_STORAGE_KEY = 'frontend-cart-items-v1';
@@ -239,6 +239,8 @@ function normalizeCartItem(product, options = {}) {
         selectedColor,
         selectedSize,
         sku: variantSku || String(product?.sku || '').trim(),
+        // Product-level SKU (sku above may be the variant's): used when the Meta catalog is keyed by SKU
+        productSku: String(product?.sku || '').trim(),
         weight,
         length,
         width,
@@ -393,8 +395,8 @@ export function CartProvider({ children }) {
         setItems((previous) => previous.filter((item) => item.lineId !== lineId));
     }
 
+    // Meta InitiateCheckout is sent by the checkout page itself when it loads (Checkout.jsx)
     function handleProceedToCheckout() {
-        trackPixelInitiateCheckout(items, subtotal);
         trackBeginCheckout(items, subtotal);
     }
 

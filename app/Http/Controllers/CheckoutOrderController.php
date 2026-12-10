@@ -16,7 +16,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\OrderNotification;
-use Illuminate\Support\Str;
 use Stripe\StripeClient;
 
 class CheckoutOrderController extends Controller
@@ -390,7 +389,6 @@ class CheckoutOrderController extends Controller
             'stripe_charge' => 'nullable|numeric|min:0',
             'total' => 'required|numeric|min:0',
             'payment_intent_id' => 'required|string|max:255',
-            'fb_event_id' => 'nullable|string|max:100',
         ]);
 
         $secretKey = (string) config('services.stripe.secret');
@@ -480,8 +478,10 @@ class CheckoutOrderController extends Controller
             'courier_sync_status' => 'pending',
         ]);
 
-        $fbEventId = (string) ($validated['fb_event_id'] ?? '') ?: (string) Str::uuid();
-        $this->sendPurchaseConversionEvent($order, $request, $fbEventId);
+        // Meta Purchase, sent from here (Conversions API) and from the browser Pixel on the order
+        // confirmation page with the same data and event ID (the order number), so Meta keeps one
+        $metaPurchase = $this->buildMetaPurchaseData($order);
+        $this->sendPurchaseConversionEvent($order, $request, $metaPurchase);
 
         try {
             Mail::to($order->email)->send(new ThankYouEmail($order));
@@ -514,20 +514,47 @@ class CheckoutOrderController extends Controller
             'processing_fee' => self::PROCESSING_FEE,
             'courier_service' => $order->courier_service,
             'courier_sync_status' => $order->fresh()?->courier_sync_status,
-            'fb_event_id' => $fbEventId,
+            'meta_purchase' => $metaPurchase,
         ], 201);
     }
 
-    private function sendPurchaseConversionEvent(CheckoutOrder $order, Request $request, string $eventId): void
+    /**
+     * Purchase event data for Meta, shared by the Conversions API and the browser Pixel.
+     * content_ids are the products' IDs in the Meta catalog (FACEBOOK_CONTENT_ID_FIELD).
+     */
+    private function buildMetaPurchaseData(CheckoutOrder $order): array
     {
-        try {
-            $items = is_array($order->items) ? $order->items : [];
-            $contents = array_map(static fn ($item) => [
-                'id' => (string) ($item['productId'] ?? ''),
+        $contents = [];
+
+        foreach (is_array($order->items) ? $order->items : [] as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $product = $this->stripeProductSyncService->resolveProductFromItem($item);
+
+            $contents[] = [
+                'id' => $this->facebookConversionsApiService->contentId($product, (string) ($item['productId'] ?? '')),
                 'quantity' => (int) ($item['quantity'] ?? 1),
                 'item_price' => (float) ($item['priceValue'] ?? 0),
-            ], $items);
+            ];
+        }
 
+        return [
+            'event_id' => (string) $order->order_number,
+            'currency' => 'USD',
+            'value' => (float) $order->total,
+            'content_type' => 'product',
+            // One ID per product, even when the order has it in several colours or sizes
+            'content_ids' => array_values(array_unique(array_filter(array_column($contents, 'id')))),
+            'contents' => $contents,
+            'num_items' => (int) $order->items_count,
+        ];
+    }
+
+    private function sendPurchaseConversionEvent(CheckoutOrder $order, Request $request, array $metaPurchase): void
+    {
+        try {
             $this->facebookConversionsApiService->sendEvent(
                 'Purchase',
                 [
@@ -545,15 +572,15 @@ class CheckoutOrderController extends Controller
                     'fbc' => $request->cookie('_fbc'),
                 ],
                 [
-                    'currency' => 'USD',
-                    'value' => (float) $order->total,
-                    'content_type' => 'product',
-                    'content_ids' => array_column($contents, 'id'),
-                    'contents' => $contents,
-                    'num_items' => (int) $order->items_count,
+                    'currency' => $metaPurchase['currency'],
+                    'value' => $metaPurchase['value'],
+                    'content_type' => $metaPurchase['content_type'],
+                    'content_ids' => $metaPurchase['content_ids'],
+                    'contents' => $metaPurchase['contents'],
+                    'num_items' => $metaPurchase['num_items'],
                     'order_id' => $order->order_number,
                 ],
-                $eventId,
+                $metaPurchase['event_id'],
                 $request->headers->get('referer'),
             );
         } catch (\Throwable $exception) {

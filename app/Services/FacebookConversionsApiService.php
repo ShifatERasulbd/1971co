@@ -2,16 +2,47 @@
 
 namespace App\Services;
 
+use App\Models\Product;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class FacebookConversionsApiService
 {
+    private const CONTENT_ID_FIELDS = ['slug', 'sku', 'id'];
+
     public function isConfigured(): bool
     {
         return (string) config('services.facebook.pixel_id') !== ''
             && (string) config('services.facebook.capi_access_token') !== '';
+    }
+
+    /**
+     * Product field the Meta catalog uses as each item's ID (FACEBOOK_CONTENT_ID_FIELD).
+     */
+    public function contentIdField(): string
+    {
+        $field = strtolower(trim((string) config('services.facebook.content_id_field', 'slug')));
+
+        return in_array($field, self::CONTENT_ID_FIELDS, true) ? $field : 'slug';
+    }
+
+    /**
+     * The product's ID in the Meta catalog, for content_ids / contents[].id.
+     * Must match getMetaContentId() in resources/js/utils/facebookPixel.js.
+     */
+    public function contentId(?Product $product, string $fallback = ''): string
+    {
+        $value = match (true) {
+            $product === null => '',
+            $this->contentIdField() === 'id' => (string) $product->id,
+            $this->contentIdField() === 'sku' => (string) $product->sku,
+            default => (string) $product->slug,
+        };
+
+        $value = trim($value);
+
+        return $value !== '' ? $value : $fallback;
     }
 
     /**

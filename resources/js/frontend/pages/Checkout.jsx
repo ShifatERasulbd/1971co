@@ -12,6 +12,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { useCart } from '../context/CartContext';
+import { savePendingPixelPurchase, trackPixelInitiateCheckout } from '../../utils/facebookPixel';
 import { normalizeCountryCode } from '../utils/shipping';
 import { featuresFontClass } from '../utils/typography';
 
@@ -1156,6 +1157,9 @@ function CheckoutForm() {
                 // Ignore storage failures and continue normal flow.
             }
 
+            // The order confirmation page sends the Meta Purchase event from this, once
+            savePendingPixelPurchase(payload?.meta_purchase);
+
             clearCart();
             toast.success('Payment successful and order placed');
             navigate(
@@ -1820,6 +1824,19 @@ function CheckoutForm() {
 export default function CheckoutPage() {
     const [stripePromise, setStripePromise] = useState(null);
     const [isStripeLoading, setIsStripeLoading] = useState(true);
+    const { items, subtotal } = useCart();
+    const initiateCheckoutSentRef = useRef(false);
+
+    // Meta InitiateCheckout: once per visit to this page, as soon as the cart has loaded
+    // (it fills in right after the first render, and Stripe may still be loading).
+    useEffect(() => {
+        if (initiateCheckoutSentRef.current || items.length === 0) {
+            return;
+        }
+
+        initiateCheckoutSentRef.current = true;
+        trackPixelInitiateCheckout(items, subtotal);
+    }, [items, subtotal]);
 
     const elementsOptions = useMemo(
         () => ({
