@@ -23,12 +23,20 @@ function splitHeroTitle(value, mode = 'double') {
   return [words.slice(0, middle).join(' '), words.slice(middle).join(' ')];
 }
 
+// Slides the server puts in the home page, so the hero (and its video) starts without waiting for the API
+function slidesFromPage() {
+  if (typeof window === 'undefined' || !Array.isArray(window.__HERO_SLIDES__)) {
+    return [];
+  }
+  return window.__HERO_SLIDES__;
+}
+
 export default function Hero() {
-  const [heroData, setHeroData] = useState(null);
-  const [heroSlides, setHeroSlides] = useState([]);
+  const [heroData, setHeroData] = useState(() => slidesFromPage()[0] ?? null);
+  const [heroSlides, setHeroSlides] = useState(slidesFromPage);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [previewOverride, setPreviewOverride] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => slidesFromPage().length === 0);
   const [isBuilderPreview] = useState(() => {
     try {
       return window.self !== window.top;
@@ -51,6 +59,9 @@ export default function Hero() {
   };
 
   useEffect(() => {
+    if (slidesFromPage().length > 0) {
+      return undefined;
+    }
     let ignore = false;
     async function loadHero() {
       try {

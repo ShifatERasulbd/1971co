@@ -17,3 +17,9 @@ Schedule::command('products:sync-inventory')
 Schedule::command('catalog:cache-images')
     ->everyTenMinutes()
     ->withoutOverlapping();
+
+// Uploads are fixed when they are saved; this catches videos copied to the server some other way
+// (only reads each file's first boxes when nothing needs fixing)
+Schedule::command('media:faststart-videos')
+    ->hourly()
+    ->withoutOverlapping();

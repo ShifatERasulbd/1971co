@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\HeroController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\SitemapController;
 use App\Models\Product;
 use App\Models\Settings;
 use App\Services\CatalogImageCache;
 use App\Support\StorefrontCache;
+use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -153,6 +155,32 @@ $renderHome = static function (?Product $product = null) use ($buildHomeMeta) {
     return view('home', ['meta' => $buildHomeMeta($product)]);
 };
 
+// The home page carries its hero: the slides, the poster image and the hero's code start loading
+// with the page, instead of after the scripts and an API call (the video starts that much sooner)
+$renderHomePage = static function () use ($buildHomeMeta) {
+    $slides = app(HeroController::class)->slides();
+
+    // The URLs Hero.jsx asks for (buildOptimizedImageUrl): 960px wide up to 640px screens, else 1920px
+    $posterPath = (string) ($slides[0]['image_url'] ?? '');
+    $posters = str_starts_with($posterPath, '/') && ! str_starts_with($posterPath, '//')
+        ? [
+            '(max-width: 640px)' => '/media/optimize?' . http_build_query(['path' => $posterPath, 'w' => 960, 'q' => 74]),
+            '(min-width: 641px)' => '/media/optimize?' . http_build_query(['path' => $posterPath, 'w' => 1920, 'q' => 74]),
+        ]
+        : [];
+
+    try {
+        $modules = app(Vite::class)(['resources/js/frontend/pages/HomePage.jsx', 'resources/js/frontend/components/Hero.jsx']);
+    } catch (Throwable) {
+        $modules = ''; // not in the build: they load as before
+    }
+
+    return view('home', [
+        'meta' => $buildHomeMeta(),
+        'hero' => $slides === [] ? null : ['slides' => $slides, 'posters' => $posters, 'modules' => $modules],
+    ]);
+};
+
 Route::get('/media/optimize', [MediaController::class, 'optimize']);
 
 // Digital catalogue photo copies. Saved ones are plain files the web server sends itself;
@@ -161,12 +189,12 @@ Route::get('/' . CatalogImageCache::DIRECTORY . '/{path}', [MediaController::cla
     ->where('path', '.+\.webp');
 Route::get('/sitemap.xml', [SitemapController::class, 'index']);
 
-Route::get('/', function () use ($renderHome) {
-    return $renderHome();
+Route::get('/', function () use ($renderHomePage) {
+    return $renderHomePage();
 });
 
-Route::get('/home', function () use ($renderHome) {
-    return $renderHome();
+Route::get('/home', function () use ($renderHomePage) {
+    return $renderHomePage();
 });
 
 Route::get('/shop', function () use ($renderHome) {

@@ -6,6 +6,7 @@ use App\Models\Color;
 use App\Models\Product;
 use App\Models\Size;
 use App\Services\VariantAvailability;
+use App\Support\Mp4Faststart;
 use App\Support\StorefrontCache;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -816,6 +817,7 @@ class ProductController extends Controller
 
             $originalName = (string) $file->getClientOriginalName();
             $publicPath = $this->storeUploadedFileToPublic($file, 'uploads/products/videos');
+            Mp4Faststart::apply(public_path(ltrim($publicPath, '/'))); // index first: plays while downloading
             $uploaded[] = $publicPath;
 
             if ($originalName !== '') {

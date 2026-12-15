@@ -46,6 +46,15 @@
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700,800,900" rel="stylesheet" />
 
         @vite(['resources/css/app.css', 'resources/js/App.jsx'])
+
+        @if (! empty($hero))
+            {{-- Home page: the hero starts loading with the page instead of after the scripts and an API call --}}
+            <script>window.__HERO_SLIDES__ = @json($hero['slides']);</script>
+            @foreach ($hero['posters'] as $media => $poster)
+                <link rel="preload" as="image" href="{{ $poster }}" media="{{ $media }}" fetchpriority="high">
+            @endforeach
+            {!! $hero['modules'] !!}
+        @endif
     </head>
     <body class="bg-[#f4f2ed] text-zinc-950">
         <!-- Google Tag Manager (noscript) -->

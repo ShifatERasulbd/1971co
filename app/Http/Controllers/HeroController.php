@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\StorefrontCache;
 use App\Models\Hero;
 use App\Support\ImageUploadOptimizer;
+use App\Support\Mp4Faststart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -16,7 +17,8 @@ class HeroController extends Controller
     {
     }
 
-    private function cachedResponse(): array
+    /** Every hero slide as the API sends it (also put straight into the home page, see routes/web.php). */
+    public function slides(): array
     {
         return StorefrontCache::remember(Hero::class, 'heroes.index', function () {
             return Hero::query()
@@ -107,6 +109,9 @@ class HeroController extends Controller
             throw new \RuntimeException("Unable to save upload to \"{$folder}\": {$exception->getMessage()}", 0, $exception);
         }
 
+        // Index first, so the video starts playing while it downloads
+        Mp4Faststart::apply($directory . DIRECTORY_SEPARATOR . $filename);
+
         return '/' . trim($folder, '/') . '/' . $filename;
     }
 
@@ -185,7 +190,7 @@ class HeroController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json($this->cachedResponse());
+        return response()->json($this->slides());
     }
 
     public function publicIndex(): JsonResponse
