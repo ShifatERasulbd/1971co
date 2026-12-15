@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\DataUriImage;
 use App\Support\StorefrontCache;
 use App\Models\CollectionItem;
 use App\Models\CollectionSection;
@@ -215,7 +216,7 @@ class CollectionController extends Controller
                     $payload = [
                         'name' => $item['name'],
                         'slug' => $item['slug'],
-                        'image' => $item['image'] ?? null,
+                        'image' => DataUriImage::store($item['image'] ?? null, 'uploads/collections'),
                         'sort_order' => $index,
                     ];
 
@@ -234,7 +235,7 @@ class CollectionController extends Controller
             $payload = [
                 'name' => $item['name'],
                 'slug' => $item['slug'],
-                'image' => $item['image'] ?? null,
+                'image' => DataUriImage::store($item['image'] ?? null, 'uploads/collections'),
                 'sort_order' => $index,
             ];
 

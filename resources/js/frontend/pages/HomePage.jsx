@@ -39,7 +39,9 @@ function LazySection({ children, heightClass, variant = 'generic', defer = true 
                     observer.disconnect();
                 }
             },
-            { rootMargin: '240px 0px' },
+            // A screen ahead: the section's data comes with the page and its code is preloaded,
+            // so it is ready before it scrolls into view rather than showing its placeholder
+            { rootMargin: '100% 0px' },
         );
 
         observer.observe(node);

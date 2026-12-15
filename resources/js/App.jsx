@@ -1,3 +1,5 @@
+// First: answers the page's API requests from the data the server put in the page
+import './utils/pageData.js';
 import React, { Suspense, lazy, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';

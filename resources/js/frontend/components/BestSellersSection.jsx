@@ -384,6 +384,8 @@ function ProductCard({ product, autoPlay = false, colorLookup = {}, onAddToCart,
                     <img
                         src={imageSrc}
                         alt={product.name}
+                        loading="lazy"
+                        decoding="async"
                         className="h-[320px] w-full object-cover object-center transition-transform duration-500 group-hover:scale-105 sm:h-[360px] lg:h-[400px]"
                     />
 

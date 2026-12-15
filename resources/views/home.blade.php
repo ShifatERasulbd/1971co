@@ -62,5 +62,11 @@
         height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <!-- End Google Tag Manager (noscript) -->
         <div id="app"></div>
+
+        @isset($pageData)
+            {{-- The API responses this page requests, from the server's cache (StorefrontPageData), read by
+                 resources/js/utils/pageData.js. The app's module scripts run after the page is parsed, so it is there for them. --}}
+            <script type="application/json" id="page-data">{!! $pageData !!}</script>
+        @endisset
     </body>
 </html>

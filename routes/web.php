@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Settings;
 use App\Services\CatalogImageCache;
 use App\Support\StorefrontCache;
+use App\Support\StorefrontPageData;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -151,8 +152,13 @@ $buildHomeMeta = static function (?Product $product = null) use ($resolveDefault
     ];
 };
 
-$renderHome = static function (?Product $product = null) use ($buildHomeMeta) {
-    return view('home', ['meta' => $buildHomeMeta($product)]);
+// $endpoints: the API responses the page's sections request (StorefrontPageData), sent in the
+// page from the cache so the sections render with it instead of after their own requests
+$renderHome = static function (?Product $product = null, array $endpoints = []) use ($buildHomeMeta) {
+    return view('home', [
+        'meta' => $buildHomeMeta($product),
+        'pageData' => StorefrontPageData::json($endpoints),
+    ]);
 };
 
 // The home page carries its hero: the slides, the poster image and the hero's code start loading
@@ -170,7 +176,17 @@ $renderHomePage = static function () use ($buildHomeMeta) {
         : [];
 
     try {
-        $modules = app(Vite::class)(['resources/js/frontend/pages/HomePage.jsx', 'resources/js/frontend/components/Hero.jsx']);
+        // The sections' code too: with their data in the page, it is all they wait for
+        $modules = app(Vite::class)([
+            'resources/js/frontend/pages/HomePage.jsx',
+            'resources/js/frontend/components/Hero.jsx',
+            'resources/js/frontend/components/CollectionsSection.jsx',
+            'resources/js/frontend/components/ProductDivider.jsx',
+            'resources/js/frontend/components/HomeBackgroundImageSection.jsx',
+            'resources/js/frontend/components/BestSellersSection.jsx',
+            'resources/js/frontend/components/OurStorySection.jsx',
+            'resources/js/frontend/components/NewsletterSection.jsx',
+        ]);
     } catch (Throwable) {
         $modules = ''; // not in the build: they load as before
     }
@@ -178,6 +194,7 @@ $renderHomePage = static function () use ($buildHomeMeta) {
     return view('home', [
         'meta' => $buildHomeMeta(),
         'hero' => $slides === [] ? null : ['slides' => $slides, 'posters' => $posters, 'modules' => $modules],
+        'pageData' => StorefrontPageData::json(StorefrontPageData::HOME),
     ]);
 };
 
@@ -198,19 +215,19 @@ Route::get('/home', function () use ($renderHomePage) {
 });
 
 Route::get('/shop', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::SHOP);
 });
 
 Route::get('/best-sellers', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::SHOP);
 });
 
 Route::get('/collection/{slug}', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::SHOP);
 });
 
 Route::get('/new-arrivals', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::SHOP);
 });
 
 Route::get('/product-details/{slug}/{color?}', function () use ($renderHome) {
@@ -234,16 +251,16 @@ Route::get('/product-details/{slug}/{color?}', function () use ($renderHome) {
 
     $attributes = $productsBySlug[mb_strtolower((string) request()->route('slug'))] ?? null;
 
-    return $renderHome($attributes === null ? null : (new Product)->newFromBuilder($attributes));
+    return $renderHome($attributes === null ? null : (new Product)->newFromBuilder($attributes), StorefrontPageData::PRODUCT);
 });
 
 Route::get('/singleProduct', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::PRODUCT);
 });
 
 
 Route::get('/about', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::ABOUT);
 });
 
 Route::get('/contact', function () use ($renderHome) {
@@ -251,15 +268,15 @@ Route::get('/contact', function () use ($renderHome) {
 });
 
 Route::get('/together-we-grow', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::COMMUNITY);
 });
 
 Route::get('/checkout', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::CHECKOUT);
 });
 
 Route::get('/order-confirmation', function () use ($renderHome) {
-    return $renderHome();
+    return $renderHome(null, StorefrontPageData::ORDER_CONFIRMATION);
 });
 
 Route::get('/login', function () use ($renderHome) {
@@ -282,7 +299,13 @@ Route::get('/user/{path?}', function () {
     return view('app');
 })->where('path', '.*');
 
-Route::get('/{subCategorySlug}/{grandChildSlug?}', function () use ($renderHome) {
-    return $renderHome();
+// Also the SPA's pages without a route of their own here (the catalogue, the policy pages and so on)
+Route::get('/{subCategorySlug}/{grandChildSlug?}', function (string $subCategorySlug) use ($renderHome) {
+    return $renderHome(null, match ($subCategorySlug) {
+        'digital-catalog' => StorefrontPageData::CATALOG,
+        'shipping', 'returnandrefund', 'privacy', 'terms' => StorefrontPageData::COMPLIANCE,
+        'wholesale-inquiries', 'wholesale-request', 'catelog' => [],
+        default => StorefrontPageData::SHOP, // categories, /trending, /search/...
+    });
 });
 
