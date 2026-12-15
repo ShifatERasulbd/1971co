@@ -2,16 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
 use App\Models\AboutGivingBackSection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Cache;
 
 class AboutGivingBackController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'about_giving_back.index';
-
     private function ensureSection(): AboutGivingBackSection
     {
         $section = AboutGivingBackSection::query()->first();
@@ -33,14 +31,9 @@ class AboutGivingBackController extends Controller
         return $section;
     }
 
-    private function clearAboutGivingBackCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember(AboutGivingBackSection::class, 'about_giving_back.index', function () {
             return $this->toResponse($this->ensureSection());
         });
     }
@@ -170,7 +163,6 @@ class AboutGivingBackController extends Controller
             'description' => $validated['description'] ?? '',
             'points' => $points,
         ]);
-        $this->clearAboutGivingBackCache();
 
         return response()->json($this->toResponse($section->fresh()));
     }

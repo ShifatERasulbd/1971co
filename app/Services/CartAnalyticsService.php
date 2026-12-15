@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\CartEvent;
+use App\Support\StorefrontCache;
 use Illuminate\Support\Facades\DB;
 
 class CartAnalyticsService
@@ -16,13 +18,16 @@ class CartAnalyticsService
      */
     public function logEvent($productId, $userId = null, $sessionId = null)
     {
-        return DB::table('cart_events')->insert([
+        $logged = DB::table('cart_events')->insert([
             'product_id' => $productId,
             'user_id' => $userId,
             'session_id' => $sessionId,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        StorefrontCache::flush(CartEvent::class); // a query insert fires no model events
+
+        return $logged;
     }
 
     /**
@@ -33,8 +38,13 @@ class CartAnalyticsService
      */
     public function getCountForProduct($productId)
     {
-        return DB::table('cart_events')
+        $count = fn () => DB::table('cart_events')
             ->where('product_id', $productId)
             ->count();
+
+        // Only ids are cached, so made-up values can't fill the cache
+        return ctype_digit((string) $productId)
+            ? StorefrontCache::remember(CartEvent::class, 'cart_events.count.' . $productId, $count)
+            : $count();
     }
 }

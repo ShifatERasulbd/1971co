@@ -6,6 +6,7 @@ use App\Http\Controllers\SitemapController;
 use App\Models\Product;
 use App\Models\Settings;
 use App\Services\CatalogImageCache;
+use App\Support\StorefrontCache;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -65,8 +66,7 @@ $buildShareCardImageUrl = static function (?string $value) use ($normalizeAbsolu
 };
 
 $resolveDefaultShareImage = static function () use ($normalizeAbsoluteUrl, $buildShareCardImageUrl): string {
-    $payload = Settings::query()->latest('id')->value('payload');
-    $settings = is_array($payload) ? $payload : [];
+    $settings = Settings::latestPayload();
 
     $candidate = $settings['header_logo']
         ?? $settings['footer_logo']
@@ -186,13 +186,27 @@ Route::get('/new-arrivals', function () use ($renderHome) {
 });
 
 Route::get('/product-details/{slug}/{color?}', function () use ($renderHome) {
-    $product = null;
+    // Columns the share card uses, by lower-case slug (slug lookups in MySQL ignore case too)
+    $productsBySlug = StorefrontCache::remember(Product::class, 'products.share_meta', function (): array {
+        if (! Schema::hasColumn('products', 'slug')) {
+            return [];
+        }
 
-    if (Schema::hasColumn('products', 'slug')) {
-        $product = Product::query()->where('slug', request()->route('slug'))->first();
-    }
+        $bySlug = [];
+        Product::query()
+            ->whereNotNull('slug')
+            ->orderBy('id')
+            ->get(['id', 'slug', 'name', 'description', 'long_description', 'cover_image', 'image_gallery', 'color_variant_images'])
+            ->each(function (Product $product) use (&$bySlug): void {
+                $bySlug[mb_strtolower($product->slug)] ??= $product->getAttributes();
+            });
 
-    return $renderHome($product);
+        return $bySlug;
+    });
+
+    $attributes = $productsBySlug[mb_strtolower((string) request()->route('slug'))] ?? null;
+
+    return $renderHome($attributes === null ? null : (new Product)->newFromBuilder($attributes));
 });
 
 Route::get('/singleProduct', function () use ($renderHome) {

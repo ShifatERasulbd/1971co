@@ -4,14 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Support\ImageUploadOptimizer;
+use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 class CategoryController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'categories.index';
-
     public function __construct(private readonly ImageUploadOptimizer $imageUploadOptimizer)
     {
     }
@@ -24,24 +22,9 @@ class CategoryController extends Controller
         return $data;
     }
 
-    private function categoryCacheKey(int $categoryId): string
-    {
-        return 'categories.show.' . $categoryId;
-    }
-
-    private function clearCategoryCache(?int $categoryId = null): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-
-        if ($categoryId !== null) {
-            Cache::forget($this->categoryCacheKey($categoryId));
-        }
-    }
-
-    
     public function index():JsonResponse
     {
-        $categories = Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        $categories = StorefrontCache::remember(Category::class, 'categories.index', function () {
             return Category::query()
                 ->orderBy('id')
                 ->get()
@@ -78,14 +61,13 @@ class CategoryController extends Controller
 
         $validated['show_homepage'] = $request->boolean('show_homepage');
         $category = Category::query()->create($validated);
-        $this->clearCategoryCache($category->id);
 
         return response()->json($this->toResponseArray($category),201);
     }
 
     public function show(int $categoryId): JsonResponse
     {
-        $category = Cache::rememberForever($this->categoryCacheKey($categoryId), function () use ($categoryId) {
+        $category = StorefrontCache::remember(Category::class, 'categories.show.' . $categoryId, function () use ($categoryId) {
             $foundCategory = Category::query()->find($categoryId);
 
             return $foundCategory ? $this->toResponseArray($foundCategory) : null;
@@ -130,7 +112,6 @@ class CategoryController extends Controller
 
         $validated['show_homepage'] = $request->boolean('show_homepage');
         $category->update($validated);
-        $this->clearCategoryCache($category->id);
 
         return response()->json($this->toResponseArray($category->fresh()));
     }
@@ -145,7 +126,6 @@ class CategoryController extends Controller
         }
 
         $category->delete();
-        $this->clearCategoryCache($category->id);
 
         return response()->json(null,204);
     }

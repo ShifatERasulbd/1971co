@@ -6,6 +6,7 @@ use App\Models\Color;
 use App\Models\Product;
 use App\Models\Size;
 use App\Services\VariantAvailability;
+use App\Support\StorefrontCache;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
@@ -14,20 +15,12 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
 
 class ProductController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'products.index';
-
-    private function clearProductCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember(Product::class, 'products.index', function () {
             return Product::orderByRaw('position IS NULL')
                 ->orderBy('position')
                 ->orderByDesc('updated_at')
@@ -43,6 +36,11 @@ class ProductController extends Controller
     }
 
     public function publicIndex(): JsonResponse
+    {
+        return response()->json(StorefrontCache::remember(Product::class, 'products.best_sellers', fn () => $this->bestSellerProducts()));
+    }
+
+    private function bestSellerProducts()
     {
         $columns = [
             'id',
@@ -114,10 +112,15 @@ class ProductController extends Controller
             ->values()
             ->take(24);
 
-        return response()->json($products);
+        return $products;
     }
 
-   public function publicShopIndex(): JsonResponse
+    public function publicShopIndex(): JsonResponse
+    {
+        return response()->json(StorefrontCache::remember(Product::class, 'products.shop', fn () => $this->shopProducts()));
+    }
+
+    private function shopProducts()
     {
         $columns = [
             'id',
@@ -203,7 +206,7 @@ class ProductController extends Controller
             }
         });
 
-        return response()->json($products);
+        return $products;
     }
 
     public function show(Product $product): JsonResponse
@@ -594,7 +597,6 @@ class ProductController extends Controller
         )));
 
         $product->update($validated);
-        $this->clearProductCache();
         if (array_key_exists('image_gallery', $validated)) {
             // keep gallery files that the catalog still uses
             $this->deleteRemovedUploadedFiles(
@@ -643,10 +645,10 @@ class ProductController extends Controller
             $deletedIds = $products->pluck('id')->all();
             if ($deletedIds !== []) {
                 $deletedCount = Product::query()->whereIn('id', $deletedIds)->delete();
+                StorefrontCache::flush(Product::class); // a query delete fires no model events
             }
         } else {
             $product->delete();
-            $this->clearProductCache();
             $deletedCount = 1;
         }
 
@@ -673,6 +675,7 @@ class ProductController extends Controller
                     ->update(['position' => (int) $item['position']]);
             }
         });
+        StorefrontCache::flush(Product::class); // query updates fire no model events
 
         return response()->json([
             'message' => 'Product order updated successfully.',
@@ -686,7 +689,6 @@ class ProductController extends Controller
         ]);
 
         $product->update(['is_active' => $validated['is_active']]);
-        $this->clearProductCache();
 
         return response()->json([
             'message' => $validated['is_active'] ? 'Product enabled successfully.' : 'Product disabled successfully.',

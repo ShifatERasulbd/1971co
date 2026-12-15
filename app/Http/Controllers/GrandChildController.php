@@ -2,25 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
+use App\Models\Category;
 use App\Models\GrandChilds;
+use App\Models\SubCategory;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Cache;
 
 class GrandChildController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'grand_childs.index';
-
-    private function clearGrandChildCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember([GrandChilds::class, Category::class, SubCategory::class], 'grand_childs.index', function () {
             return $this->orderedGrandChildsQuery()->get()->toArray();
         });
     }
@@ -61,9 +56,9 @@ class GrandChildController extends Controller
                 GrandChilds::query()->whereKey($id)->update(['position' => $index + 1]);
             }
         });
+        StorefrontCache::flush(GrandChilds::class); // query updates fire no model events
 
         $grandChilds = $this->orderedGrandChildsQuery()->get();
-        $this->clearGrandChildCache();
         return response()->json($grandChilds);
     }
 
@@ -77,7 +72,6 @@ class GrandChildController extends Controller
         ]);
 
         $grandChild = GrandChilds::query()->create($validated)->load(['category', 'subCategory']);
-        $this->clearGrandChildCache();
         return response()->json($grandChild, 201);
     }
 
@@ -96,14 +90,12 @@ class GrandChildController extends Controller
         ]);
 
         $grandChild->update($validated);
-        $this->clearGrandChildCache();
         return response()->json($grandChild->fresh()->load(['category', 'subCategory']));
     }
 
     public function destroy(GrandChilds $grandChild): JsonResponse
     {
         $grandChild->delete();
-        $this->clearGrandChildCache();
 
         return response()->json(['message' => 'GrandChild deleted successfully']);
     }

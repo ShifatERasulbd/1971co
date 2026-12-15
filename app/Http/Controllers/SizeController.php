@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Size;
+use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
 class SizeController extends Controller
 {
      public function index():JsonResponse
     {
-        return response()->json(Size::orderBy('size')->get());
+        return response()->json(StorefrontCache::remember(Size::class, 'sizes.index', fn () => Size::orderBy('size')->get()));
     }
 
     public function store(Request $request):JsonResponse

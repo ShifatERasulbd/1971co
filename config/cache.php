@@ -127,4 +127,17 @@ return [
 
     'serializable_classes' => false,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Storefront Cache Lifetime
+    |--------------------------------------------------------------------------
+    |
+    | Seconds storefront data (App\Support\StorefrontCache) stays cached when
+    | nothing changes it. Saving data in Laravel refreshes it at once; this
+    | limit only matters for edits made straight in MySQL. 0 = no limit.
+    |
+    */
+
+    'storefront_ttl' => (int) env('STOREFRONT_CACHE_TTL', 86400),
+
 ];

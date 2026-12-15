@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CompliancePage;
+use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,7 +16,7 @@ class CompliancePageController extends Controller
 
     public function publicIndex(): JsonResponse
     {
-        $page = CompliancePage::orderByDesc('created_at')->first();
+        $page = StorefrontCache::remember(CompliancePage::class, 'compliance.latest', fn () => CompliancePage::orderByDesc('created_at')->first());
 
         return response()->json($page);
     }

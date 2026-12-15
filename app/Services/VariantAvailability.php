@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Color;
 use App\Models\Product;
 use App\Models\Size;
+use App\Support\StorefrontCache;
 
 /**
  * Product variants (one colour + one size) that are marked out of stock in the admin panel.
@@ -27,21 +28,32 @@ class VariantAvailability
      */
     public function unavailableItems(array $items): array
     {
-        $products = Product::query()->get();
-        $colorNames = Color::query()->pluck('name', 'id')->all();
-        $sizeNames = Size::query()->pluck('size', 'id')->all();
+        [
+            'products' => $products,
+            'colorNames' => $colorNames,
+            'sizeNames' => $sizeNames,
+        ] = StorefrontCache::remember([Product::class, Color::class, Size::class], 'products.variant_availability', fn () => [
+            'products' => Product::query()->get()->map(static fn (Product $product) => [
+                'id' => $product->id,
+                'slug' => $product->slug ?? null,
+                'name' => $product->name,
+                'rows' => self::rows($product),
+            ]),
+            'colorNames' => Color::query()->pluck('name', 'id'),
+            'sizeNames' => Size::query()->pluck('size', 'id'),
+        ]);
 
         $productsByKey = [];
         $rowsBySku = [];
         foreach ($products as $product) {
-            foreach ([$product->id, $product->slug ?? null, $product->name] as $key) {
+            foreach ([$product['id'], $product['slug'], $product['name']] as $key) {
                 $key = self::token($key);
                 if ($key !== '') {
                     $productsByKey[$key] ??= $product;
                 }
             }
 
-            foreach (self::rows($product) as $row) {
+            foreach ($product['rows'] as $row) {
                 $sku = self::token($row['sku'] ?? '');
                 if ($sku !== '') {
                     $rowsBySku[$sku] ??= $row;
@@ -59,13 +71,13 @@ class VariantAvailability
 
             // The colour and size the shopper picked come first; the SKU covers lines whose
             // variant lives on a sibling product (the shop merges products that share a name).
-            $row = ($product ? $this->findByColorAndSize($product, $item, $colorNames, $sizeNames) : null)
+            $row = ($product ? $this->findByColorAndSize($product['rows'], $item, $colorNames, $sizeNames) : null)
                 ?? $rowsBySku[self::token($item['sku'] ?? '')] ?? null;
 
             if (self::isOutOfStock($row)) {
                 $unavailable[] = [
                     'lineId' => isset($item['lineId']) ? (string) $item['lineId'] : null,
-                    'name' => (string) ($item['name'] ?? $product?->name ?? 'Item'),
+                    'name' => (string) ($item['name'] ?? $product['name'] ?? 'Item'),
                     'selectedColor' => (string) ($item['selectedColor'] ?? ''),
                     'selectedSize' => (string) ($item['selectedSize'] ?? ''),
                 ];
@@ -76,10 +88,10 @@ class VariantAvailability
     }
 
     /**
-     * Variant row of $product for the line's colour and size. They can be ids or names
+     * The variant row (of one product's $rows) for the line's colour and size. They can be ids or names
      * (the product page sends names, the shop's quick-add window sends ids).
      */
-    private function findByColorAndSize(Product $product, array $item, array $colorNames, array $sizeNames): ?array
+    private function findByColorAndSize(array $rows, array $item, array $colorNames, array $sizeNames): ?array
     {
         $color = self::token($item['selectedColor'] ?? '');
         $size = self::token($item['selectedSize'] ?? '');
@@ -87,7 +99,7 @@ class VariantAvailability
             return null;
         }
 
-        foreach (self::rows($product) as $row) {
+        foreach ($rows as $row) {
             if (self::matches($row['color'] ?? '', $color, $colorNames)
                 && self::matches($row['size'] ?? '', $size, $sizeNames)) {
                 return $row;

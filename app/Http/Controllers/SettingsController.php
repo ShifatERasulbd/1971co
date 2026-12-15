@@ -53,10 +53,8 @@ class SettingsController extends Controller
 
     public function publicLatest(): JsonResponse
     {
-        $setting = Settings::orderBy('id', 'desc')->first();
-
         return response()->json([
-            'payload' => is_array($setting?->payload) ? $setting->payload : [],
+            'payload' => Settings::latestPayload(),
         ]);
     }
 
@@ -318,8 +316,7 @@ class SettingsController extends Controller
 
     private function resolveBestSellersSectionConfig(): array
     {
-        $setting = Settings::orderBy('id', 'desc')->first();
-        $payload = is_array($setting?->payload) ? $setting->payload : [];
+        $payload = Settings::latestPayload();
         $frontendUtils = is_array($payload['frontend_utils'] ?? null) ? $payload['frontend_utils'] : [];
         $bestSellers = is_array($frontendUtils['best_sellers_section'] ?? null)
             ? $frontendUtils['best_sellers_section']

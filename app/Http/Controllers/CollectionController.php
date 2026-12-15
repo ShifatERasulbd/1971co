@@ -2,26 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
+use App\Models\CollectionItem;
 use App\Models\CollectionSection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Cache;
 
 class CollectionController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'collection.index';
-
-    private function clearCollectionCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember([CollectionSection::class, CollectionItem::class], 'collection.index', function () {
             return $this->toResponse($this->ensureSection());
         });
     }
@@ -174,9 +168,7 @@ class CollectionController extends Controller
 
     public function index(): JsonResponse
     {
-        $collectionSection = $this->ensureSection();
-       
-       return response()->json($this->toResponse($collectionSection));
+        return response()->json($this->cachedResponse());
     }
 
     public function publicIndex(): JsonResponse
@@ -258,9 +250,8 @@ class CollectionController extends Controller
 
         if (!empty($existingIds)) {
             $section->items()->whereNotIn('id', $usedIds)->delete();
+            StorefrontCache::flush(CollectionItem::class); // a query delete fires no model events
         }
-
-        $this->clearCollectionCache();
 
         return response()->json($this->toResponse($section->fresh('items')));
     }

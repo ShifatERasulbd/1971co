@@ -2,26 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
 use App\Models\CommunityPageSection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Cache;
 
 class CommunityPageSectionController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'community_page_sections.index';
-
-    private function clearCommunityPageSectionsCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember(CommunityPageSection::class, 'community_page_sections.index', function () {
             return CommunityPageSection::orderBy('created_at', 'asc')
                 ->get()
                 ->map(fn (CommunityPageSection $section) => $this->transformSectionForResponse($section))
@@ -254,7 +247,6 @@ class CommunityPageSectionController extends Controller
             ['key' => $request->input('key')],
             $updates
         );
-        $this->clearCommunityPageSectionsCache();
         return response()->json($this->transformSectionForResponse($section->fresh()), 200);
     }
 
@@ -319,7 +311,6 @@ class CommunityPageSectionController extends Controller
 
         $section->delete();
 
-        $this->clearCommunityPageSectionsCache();
         return response()->json(['message' => 'Section deleted'], 200);
     }
 

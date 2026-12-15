@@ -2,25 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
 use App\Models\OurStorySection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Cache;
 
 class OurStorySectionController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'our_story.index';
-
-    private function clearOurStoryCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember(OurStorySection::class, 'our_story.index', function () {
             return $this->toResponse($this->ensureSection());
         });
     }
@@ -176,7 +169,6 @@ class OurStorySectionController extends Controller
             'show_text' => (bool) $validated['show_text'],
         ]);
 
-        $this->clearOurStoryCache();
         return response()->json($this->toResponse($section->fresh()));
     }
 }

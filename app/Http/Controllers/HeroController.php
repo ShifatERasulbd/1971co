@@ -2,30 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
 use App\Models\Hero;
 use App\Support\ImageUploadOptimizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Cache;
 
 class HeroController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'heroes.index';
-
     public function __construct(private readonly ImageUploadOptimizer $imageUploadOptimizer)
     {
     }
 
-    private function clearHeroCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember(Hero::class, 'heroes.index', function () {
             return Hero::query()
                 ->orderBy('id')
                 ->get()
@@ -197,9 +190,7 @@ class HeroController extends Controller
 
     public function publicIndex(): JsonResponse
     {
-        $hero = $this->ensureDefaultHero();
-
-        return response()->json($this->toResponse($hero));
+        return response()->json(StorefrontCache::remember(Hero::class, 'heroes.first', fn () => $this->toResponse($this->ensureDefaultHero())));
     }
 
     public function publicList(): JsonResponse
@@ -238,7 +229,6 @@ class HeroController extends Controller
         unset($validated['image_url'], $validated['video_url'], $validated['image_file'], $validated['video_file']);
 
         $hero = Hero::query()->create($validated);
-        $this->clearHeroCache();
 
         return response()->json($this->toResponse($hero), 201);
     }
@@ -277,7 +267,6 @@ class HeroController extends Controller
 
         $hero->update($validated);
 
-        $this->clearHeroCache();
         return response()->json($this->toResponse($hero->fresh()));
     }
 }

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\SubCategory;
+use App\Support\StorefrontCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,11 +21,11 @@ class SubCategoryController extends Controller
 
     public function index(): JsonResponse
     {
-        $subcategories = SubCategory::query()
+        $subcategories = StorefrontCache::remember([SubCategory::class, Category::class], 'sub_categories.index', fn () => SubCategory::query()
             ->with('category')
             ->orderBy('id')
             ->get()
-            ->map(fn (SubCategory $subCategory) => $this->toResponseArray($subCategory));
+            ->map(fn (SubCategory $subCategory) => $this->toResponseArray($subCategory)));
 
         return response()->json($subcategories);
     }

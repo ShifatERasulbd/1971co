@@ -2,25 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
 use App\Models\HomeBackgroundSection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Cache;
 
 class HomeBackgroundSectionController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'home_background_section.index';
-
-    private function clearHomeBackgroundSectionCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember(HomeBackgroundSection::class, 'home_background_section.index', function () {
             return $this->toResponse($this->ensureSection());
         });
     }
@@ -240,7 +233,6 @@ class HomeBackgroundSectionController extends Controller
             'items' => $items,
         ]);
 
-        $this->clearHomeBackgroundSectionCache();
 
         return response()->json($this->toResponse($section->fresh()));
     }

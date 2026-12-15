@@ -2,24 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StorefrontCache;
 use App\Models\AboutStorySection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Cache;
 
 class AboutStoryController extends Controller
 {
-    private const INDEX_CACHE_KEY = 'about_story.index';
-
-    private function clearAboutStoryCache(): void
-    {
-        Cache::forget(self::INDEX_CACHE_KEY);
-    }
-
     private function cachedResponse(): array
     {
-        return Cache::rememberForever(self::INDEX_CACHE_KEY, function () {
+        return StorefrontCache::remember(AboutStorySection::class, 'about_story.index', function () {
             return $this->toResponse($this->ensureSection());
         });
     }
@@ -141,7 +134,6 @@ class AboutStoryController extends Controller
             'title' => $validated['title'],
             'description_html' => $validated['description_html'] ?? '',
         ]);
-        $this->clearAboutStoryCache();
         return response()->json($this->toResponse($section->fresh()));
     }
 }
